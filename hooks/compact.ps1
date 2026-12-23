@@ -65,6 +65,9 @@ $ErrorActionPreference = 'SilentlyContinue'
 # This worker is a throwaway file in %TEMP%; PowerShell has already read it, so remove it now, however
 # the run ends (none were ever removed: hundreds piled up).
 Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+# UTF-8 both ways with claude (see autonote.ps1).
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$OutputEncoding = New-Object Text.UTF8Encoding $false
 
 $lines = Get-Content -LiteralPath $TranscriptPath -ErrorAction SilentlyContinue
 if (-not $lines) { exit 0 }
@@ -165,7 +168,8 @@ $condensed
 $gateOut = $gatePrompt | & claude -p --model claude-haiku-4-5-20251001 --tools '""' 2>$null
 if (-not $gateOut) { exit 0 }
 $firstRaw = ($gateOut -split "`n")[0]
-$firstWord = ($firstRaw -split '\s+' | Where-Object { $_ })[0]
+# @() keeps one word a list: without it [0] took the first letter and every verdict was read as none.
+$firstWord = @($firstRaw -split '\s+' | Where-Object { $_ })[0]
 $gateFirst = if ($firstWord) { ($firstWord.ToLower() -replace '[^a-z-]','') } else { '' }
 
 $kind = switch ($gateFirst) {
