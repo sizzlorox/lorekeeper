@@ -62,6 +62,9 @@ param(
   [string]$CompactSummary
 )
 $ErrorActionPreference = 'SilentlyContinue'
+# This worker is a throwaway file in %TEMP%; PowerShell has already read it, so remove it now, however
+# the run ends (none were ever removed: hundreds piled up).
+Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
 
 $lines = Get-Content -LiteralPath $TranscriptPath -ErrorAction SilentlyContinue
 if (-not $lines) { exit 0 }
@@ -117,7 +120,9 @@ $condensed
 "@
 
 $env:LOREKEEPER_AUTONOTE_CHILD = '1'
-$surfaceOut = & claude -p $surfacePrompt --model claude-haiku-4-5-20251001 --tools '' 2>$null
+# Prompts go in on stdin, and the empty tool list as '""': see autonote.ps1 (a long prompt argument and
+# a bare '' both made every call fail silently on Windows).
+$surfaceOut = $surfacePrompt | & claude -p --model claude-haiku-4-5-20251001 --tools '""' 2>$null
 $sessionSummary = ''
 $surfacedText = ''
 if ($surfaceOut) {
@@ -157,7 +162,7 @@ TRANSCRIPT:
 $condensed
 "@
 
-$gateOut = & claude -p $gatePrompt --model claude-haiku-4-5-20251001 --tools '' 2>$null
+$gateOut = $gatePrompt | & claude -p --model claude-haiku-4-5-20251001 --tools '""' 2>$null
 if (-not $gateOut) { exit 0 }
 $firstRaw = ($gateOut -split "`n")[0]
 $firstWord = ($firstRaw -split '\s+' | Where-Object { $_ })[0]
@@ -202,7 +207,7 @@ No other output.
 
 Query: $Query
 "@
-  $simOut = & claude -p $simPrompt --model claude-haiku-4-5-20251001 2>$null
+  $simOut = $simPrompt | & claude -p --model claude-haiku-4-5-20251001 2>$null
   if ($simOut) { return ($simOut -split "`n")[0].Trim() -replace '\s','' }
   return 'NO_MATCH'
 }
@@ -427,7 +432,7 @@ $condensed
 "@
 }
 
-$draft = & claude -p $draftPrompt --model claude-sonnet-4-6 --tools '' 2>$null
+$draft = $draftPrompt | & claude -p --model claude-sonnet-4-6 --tools '""' 2>$null
 if (-not $draft) { exit 0 }
 $draftText = ($draft -join "`n")
 $firstLine = ($draftText -split "`n")[0].Trim()
